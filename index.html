@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Discovery Lab: Form 4 Chemistry Assessment</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- KaTeX for Scientific LaTeX Formatting -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {delimiters: [{left: '$', right: '$', display: false}]});"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap');
+  
+  :root {
+    --nonmetal: #fdcb6e; --noble: #a29bfe; --alkali: #ff7675;
+    --alkaline: #fab1a0; --halogen: #55efc4; --metal: #74b9ff;
+    --transition: #81ecec; --fblock: #b2bec3;
+  }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    -webkit-tap-highlight-color: transparent;
+    color: #f1f5f9;
+  }
+
+  /* Score Tracker HUD */
+  #score-hud {
+    position: fixed; top: 15px; right: 15px; z-index: 100;
+    background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
+    border: 2px solid #0ea5e9; border-radius: 12px; padding: 10px 20px;
+    box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3);
+    text-align: center; transform: translateY(-100px); transition: 0.5s;
+  }
+  #score-hud.visible { transform: translateY(0); }
+  
+  .score-float {
+    position: absolute; font-weight: 900; font-size: 1.5rem; pointer-events: none;
+    animation: floatUp 1s ease-out forwards; z-index: 999;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-40px) scale(1.2); }
+  }
+
+  /* Custom Periodic Table Grid (Pure HTML/CSS) */
+  .periodic-table { 
+    display: grid; grid-template-columns: repeat(18, 1fr); grid-template-rows: repeat(10, 1fr);
+    gap: 3px; min-width: 760px; 
+  }
+  .pt-cell {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 0.8rem; border-radius: 4px; cursor: pointer;
+    color: #0f172a; transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .pt-cell:hover { transform: scale(1.15); z-index: 10; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+
+  .cat-nonmetal { background-color: var(--nonmetal); }
+  .cat-noble { background-color: var(--noble); }
+  .cat-alkali { background-color: var(--alkali); }
+  .cat-alkaline { background-color: var(--alkaline); }
+  .cat-halogen { background-color: var(--halogen); }
+  .cat-metal { background-color: var(--metal); }
+  .cat-transition { background-color: var(--transition); }
+  .cat-fblock { background-color: var(--fblock); }
+
+  .active-element { border: 2px solid #fff; box-shadow: inset 0 0 8px rgba(255,255,255,0.8); }
+  .inactive-element { opacity: 0.3; }
+  .inactive-element:hover { opacity: 0.9; border: 2px solid #ef4444; }
+
+  /* Animations & Visualizer */
+  @keyframes floatGentle { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px); } }
+  @keyframes erraticMix1 { 0%, 100% { transform: translate(0px, 0px); } 50% { transform: translate(14px, -10px); } }
+  @keyframes erraticMix2 { 0%, 100% { transform: translate(0px, 0px); } 50% { transform: translate(-14px, 10px); } }
+  
+  .marble { border-radius: 50%; position: absolute; box-shadow: inset -6px -6px 15px rgba(0,0,0,0.7), 3px 6px 12px rgba(0,0,0,0.5); }
+  .marble::after { content: ''; position: absolute; top: 15%; left: 15%; width: 25%; height: 25%; background: radial-gradient(circle, rgba(255,255,255,0.8), transparent); border-radius: 50%; }
+
+  .sph-O { background: radial-gradient(circle at 30% 30%, #ff7675, #d63031); }
+  .sph-H { background: radial-gradient(circle at 30% 30%, #38bdf8, #0284c7); }
+  .sph-Na { background: radial-gradient(circle at 30% 30%, #c084fc, #7c3aed); }
+  .sph-Cl { background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a); }
+  .sph-Fe { background: radial-gradient(circle at 30% 30%, #cbd5e1, #475569); }
+  .sph-S { background: radial-gradient(circle at 30% 30%, #fbbf24, #d97706); }
+
+  /* Level 3: Venn Diagram */
+  .venn-container { position: relative; width: 100%; max-width: 500px; height: 320px; margin: 0 auto; display: flex; justify-content: center; overflow: hidden; }
+  .circle { position: absolute; width: 220px; height: 220px; border-radius: 50%; mix-blend-mode: screen; padding-top: 20px; font-weight: 900; font-size: 0.8rem; letter-spacing: 1px; pointer-events: none; text-align: center; }
+  .c-el { background: rgba(239, 68, 68, 0.4); left: calc(50% - 180px); border: 2px solid rgba(239, 68, 68, 0.8); }
+  .c-comp { background: rgba(16, 185, 129, 0.4); left: calc(50% - 40px); border: 2px solid rgba(16, 185, 129, 0.8); }
+  .c-mol { background: rgba(56, 189, 248, 0.4); left: calc(50% - 110px); top: 90px; border: 2px solid rgba(56, 189, 248, 0.8); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 20px; }
+  
+  .drop-zone { position: absolute; width: 70px; height: 70px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; transition: 0.2s;}
+  .drop-zone:hover { background: rgba(255,255,255,0.1); border-color: #fff; }
+  
+  #z-el { left: calc(50% - 150px); top: 60px; } #z-comp { left: calc(50% + 80px); top: 60px; }
+  #z-el-mol { left: calc(50% - 90px); top: 120px; } #z-comp-mol { left: calc(50% + 20px); top: 120px; }
+  
+  .model { background: #f59e0b; color: #0f172a; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; z-index: 20; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+  .selected-item { box-shadow: 0 0 15px 5px #38bdf8 !important; transform: scale(1.1); }
+
+  /* Level 4: Separation Lab */
+  .beaker-stand { position: relative; width: 220px; height: 260px; margin: 0 auto; border: 6px solid #64748b; border-top: none; border-radius: 0 0 24px 24px; background: rgba(255,255,255,0.02); display: flex; align-items: flex-end; overflow: hidden; cursor: pointer; transition: 0.3s;}
+  .beaker-stand:hover { border-color: #94a3b8; box-shadow: 0 0 25px rgba(255,255,255,0.1); }
+  .mixture-layer { width: 100%; position: absolute; bottom: 0; transition: all 1.2s ease-in-out; pointer-events: none;}
+  #water-layer { height: 70%; background: rgba(56, 189, 248, 0.3); }
+  #sand-layer { height: 30%; background: #b45309; }
+  #iron-layer { height: 15%; background: #334155; display: flex; flex-wrap: wrap; align-content: flex-end; justify-content: space-around; padding: 5px;}
+  .iron-bit { width: 6px; height: 6px; background: #0f172a; margin: 2px; border-radius: 50%; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+<!-- LIVE SCORE HUD -->
+<div id="score-hud">
+  <div class="text-xs text-sky-400 font-bold uppercase tracking-widest mb-1">Diagnostic Score</div>
+  <div class="text-3xl font-black text-white"><span id="score-val">0</span> <span class="text-lg text-slate-400">/ 100</span></div>
+</div>
+
+<div class="w-full max-w-5xl bg-slate-900/60 border border-slate-700/50 backdrop-blur-xl rounded-2xl p-6 md:p-8 shadow-2xl relative">
+
+  <!-- DEVELOPER CONTROLS -->
+  <div class="absolute top-4 right-4 flex gap-2 z-50">
+    <button class="bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 px-2 py-1 rounded" onclick="showScreen(1)">Lvl 1</button>
+    <button class="bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 px-2 py-1 rounded" onclick="showScreen(2)">Lvl 2</button>
+    <button class="bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 px-2 py-1 rounded" onclick="showScreen(3)">Lvl 3</button>
+    <button class="bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 px-2 py-1 rounded" onclick="showScreen(4)">Lvl 4</button>
+  </div>
+
+  <!-- SCREEN: START -->
+  <div id="screen-start" class="screen active text-center py-12">
+    <h1 class="text-4xl md:text-5xl font-black text-sky-400 mb-2 tracking-wide uppercase">Discovery Lab</h1>
+    <p class="text-lg text-slate-400 max-w-lg mx-auto mb-8">Form 4 Chemistry Diagnostic & Interactive Assessment</p>
+    
+    <div class="mt-6 mb-8 max-w-sm mx-auto">
+      <input type="text" id="student-name" placeholder="Enter your name..." autocomplete="off" class="w-full bg-slate-900/80 border border-slate-700 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-sky-500 text-center text-lg placeholder-slate-500 transition-colors shadow-inner">
+      <p id="name-error" class="text-rose-500 text-sm mt-2 hidden font-bold">Please enter your name to begin.</p>
+    </div>
+
+    <button class="bg-sky-500 hover:bg-sky-400 text-slate-950 text-xl font-bold px-8 py-4 rounded-full transition transform hover:scale-105 shadow-lg shadow-sky-500/20" onclick="startApp()">
+      Begin Evaluation ➔
+    </button>
+  </div>
+
+  <!-- LEVEL 1 -->
+  <div id="screen-1" class="screen hidden py-6">
+    <div class="mb-6 text-center">
+      <span class="bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">Assessment 1 / 4</span>
+      <h2 class="text-2xl font-bold text-amber-400 mt-2">The Periodic Fact Check</h2>
+      <p class="text-slate-400 text-sm mt-1">Adjust the value to the officially verified number of elements on the modern Periodic Table.</p>
+    </div>
+
+    <div class="flex flex-col items-center py-6 bg-slate-950/40 rounded-xl border border-slate-800 p-6">
+      <div id="element-val" class="text-6xl font-black text-amber-500 mb-6 transition-all duration-150">10</div>
+      <div class="flex gap-2 md:gap-4 mb-8">
+        <button class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold py-3 px-5 rounded-xl transition" onclick="adjustValue(-10, event)">- 10</button>
+        <button class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold py-3 px-6 rounded-xl transition" onclick="adjustValue(-1, event)">- 1</button>
+        <button class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold py-3 px-6 rounded-xl transition" onclick="adjustValue(1, event)">+ 1</button>
+        <button class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold py-3 px-5 rounded-xl transition" onclick="adjustValue(10, event)">+ 10</button>
+      </div>
+      <button class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold py-3 px-10 rounded-full transition transform hover:scale-105 shadow-lg shadow-sky-500/20" onclick="checkLevel1(event)">
+        Verify Element Count
+      </button>
+      <div id="fb-1" class="mt-6 text-base font-bold min-h-[24px] text-slate-400 text-center">Awaiting input...</div>
+    </div>
+  </div>
+
+  <!-- LEVEL 2 -->
+  <div id="screen-2" class="screen hidden">
+    <div class="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-4 mb-4 gap-4">
+      <div class="text-left">
+        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">Assessment 2 / 4</span>
+        <h2 class="text-2xl font-bold text-amber-400 mt-2">Reaction Workbench</h2>
+        <p class="text-slate-400 text-sm">Select elements to initiate bonds. Execute <strong>5 successful trials</strong>.</p>
+      </div>
+      <div class="bg-slate-950/60 border border-slate-800 px-4 py-2 rounded-xl text-right">
+        <span class="text-xs text-slate-500 uppercase tracking-widest block font-bold">Progress</span>
+        <span class="text-lg font-black text-emerald-400"><span id="trial-count">0</span> / 5 Trials</span>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto bg-slate-950/40 border border-slate-800 rounded-xl p-4 mb-4">
+      <div class="periodic-table" id="pt-grid"></div>
+    </div>
+
+    <div id="justification-box" class="bg-slate-950/60 border-l-4 border-red-500 p-4 rounded-r-lg text-sm text-left mb-6 min-h-[60px] transition-all duration-300 text-slate-300">
+      Tap any illuminated element on the board to display properties and load it into a slot!
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-950/50 p-6 rounded-xl border border-slate-800/80">
+      <div class="flex flex-col justify-center items-center gap-4">
+        <h4 class="text-xs uppercase tracking-widest text-slate-500 font-bold">Reagents</h4>
+        <div class="slots flex gap-4">
+          <div class="slot w-[72px] h-[72px] border-2 border-dashed border-slate-700 rounded-full flex items-center justify-center text-xl font-bold bg-slate-900/30 text-slate-500 transition-all" id="slot-1">?</div>
+          <div class="slot w-[72px] h-[72px] border-2 border-dashed border-slate-700 rounded-full flex items-center justify-center text-xl font-bold bg-slate-900/30 text-slate-500 transition-all" id="slot-2">?</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-center items-center md:col-span-2 border-t md:border-t-0 md:border-l border-slate-800/80 pt-6 md:pt-0 md:pl-6">
+        <div class="result-container flex flex-col sm:flex-row w-full gap-4 items-center">
+          <div id="lab-result" class="flex-1 bg-slate-900/40 border border-slate-800 rounded-lg p-4 text-left min-h-[120px] flex items-center text-slate-400">
+            Waiting for two reagent blocks to start molecular synthesis...
+          </div>
+          <div id="molecule-visualizer" class="w-[150px] h-[120px] bg-slate-950/80 rounded-xl border-2 border-slate-800 flex items-center justify-center relative overflow-hidden shrink-0">
+            <span class="text-xs text-slate-600 font-bold uppercase">Spectral Unit</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEVEL 3 -->
+  <div id="screen-3" class="screen hidden py-4">
+    <div class="mb-4 text-center">
+      <span class="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">Assessment 3 / 4</span>
+      <h2 class="text-2xl font-bold text-amber-400 mt-2">The Overlap Zone</h2>
+      <p class="text-slate-400 text-sm mt-1">Tap a formula in the tray, then tap the correct intersection on the Venn diagram.</p>
+    </div>
+
+    <div id="tray-3" class="bg-slate-950/50 border border-slate-800/60 p-4 rounded-xl min-h-[64px] mb-6 flex flex-wrap gap-3 justify-center items-center">
+      <div class="model" id="m2" data-ans="z-el-mol" onclick="selectModel(this)">$O_2$ (Oxygen Gas)</div>
+      <div class="model" id="m4" data-ans="z-comp" onclick="selectModel(this)">$NaCl$ (Salt)</div>
+      <div class="model" id="m3" data-ans="z-comp-mol" onclick="selectModel(this)">$H_2O$ (Water)</div>
+      <div class="model" id="m1" data-ans="z-el" onclick="selectModel(this)">He (Helium)</div>
+    </div>
+
+    <div class="venn-container">
+      <div class="circle c-el text-red-200">ELEMENT</div>
+      <div class="circle c-comp text-emerald-200">COMPOUND</div>
+      <div class="circle c-mol text-sky-200">MOLECULE</div>
+      
+      <div class="drop-zone" id="z-el" onclick="placeModel(this, event)"></div>
+      <div class="drop-zone" id="z-comp" onclick="placeModel(this, event)"></div>
+      <div class="drop-zone" id="z-el-mol" onclick="placeModel(this, event)"></div>
+      <div class="drop-zone" id="z-comp-mol" onclick="placeModel(this, event)"></div>
+    </div>
+
+    <div id="venn-justification" class="hidden mt-6 text-sm text-left bg-slate-900/50 p-4 rounded-lg border-l-4"></div>
+    
+    <div class="text-center mt-6">
+      <button id="btn-next-3" class="hidden bg-indigo-500 hover:bg-indigo-400 text-white font-bold py-3 px-8 rounded-full transition" onclick="showScreen(4)">
+        Proceed to Separation Lab ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- LEVEL 4 -->
+  <div id="screen-4" class="screen hidden py-4">
+    <div class="mb-6 text-center">
+      <span class="bg-rose-500/10 text-rose-400 border border-rose-500/20 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">Assessment 4 / 4</span>
+      <h2 class="text-2xl font-bold text-amber-400 mt-2">Physical Separation Sequence</h2>
+      <p class="text-slate-400 text-sm mt-1">Tap a tool, then tap the beaker. You must apply them in the correct physical order.</p>
+    </div>
+
+    <div class="grid grid-cols-3 gap-4 max-w-md mx-auto mb-8">
+      <div class="flex flex-col items-center justify-center p-3 bg-slate-900/50 border border-slate-700 rounded-xl cursor-pointer hover:bg-slate-800 transition" id="tool-filter" onclick="selectTool(this, event)">
+        <div class="text-4xl mb-2">⚗️</div>
+        <div class="text-xs font-bold text-slate-300">Filter Paper</div>
+      </div>
+      <div class="flex flex-col items-center justify-center p-3 bg-slate-900/50 border border-slate-700 rounded-xl cursor-pointer hover:bg-slate-800 transition" id="tool-heat" onclick="selectTool(this, event)">
+        <div class="text-4xl mb-2">🔥</div>
+        <div class="text-xs font-bold text-slate-300">Bunsen Burner</div>
+      </div>
+      <div class="flex flex-col items-center justify-center p-3 bg-slate-900/50 border border-slate-700 rounded-xl cursor-pointer hover:bg-slate-800 transition" id="tool-magnet" onclick="selectTool(this, event)">
+        <div class="text-4xl mb-2">🧲</div>
+        <div class="text-xs font-bold text-slate-300">Magnet</div>
+      </div>
+    </div>
+
+    <div class="beaker-stand" id="beaker" onclick="useTool(event)">
+      <div class="mixture-layer" id="water-layer"></div>
+      <div class="mixture-layer" id="sand-layer"></div>
+      <div class="mixture-layer" id="iron-layer"></div>
+    </div>
+
+    <div id="fb-4" class="mt-6 text-sm font-bold text-slate-400 min-h-[20px] text-center bg-slate-900/40 p-3 rounded-lg">Select an apparatus tool to deploy.</div>
+  </div>
+
+  <!-- VICTORY MODAL -->
+  <div id="victory-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 md:p-8 shadow-2xl text-center max-h-[95vh] overflow-y-auto">
+      <div class="w-16 h-16 bg-emerald-500/20 text-emerald-400 border-2 border-emerald-500 text-3xl flex items-center justify-center rounded-full mx-auto mb-4 shadow-[0_0_30px_rgba(16,185,129,0.4)]">🏆</div>
+      <h3 class="text-2xl font-black text-white uppercase tracking-wide">Diagnostic Complete!</h3>
+      <p class="text-sky-400 font-bold text-xl mt-1" id="display-student-name"></p>
+      
+      <div class="my-6 p-4 bg-slate-950 rounded-xl border border-slate-800">
+        <p class="text-sm text-slate-400 uppercase tracking-widest font-bold mb-1">Final Score</p>
+        <p class="text-5xl font-black text-sky-400"><span id="final-score-display">100</span><span class="text-2xl text-slate-500">/100</span></p>
+      </div>
+
+      <!-- LEADERBOARD SECTION -->
+      <div class="mb-8">
+        <h4 class="text-sm font-bold text-amber-400 mb-2 uppercase tracking-wider text-left pl-2 flex items-center gap-2">⭐ Top Chemists Leaderboard</h4>
+        <div class="bg-slate-950 rounded-xl border border-slate-800 p-2" id="leaderboard-list">
+          <!-- Leaderboard items injected here via JS -->
+        </div>
+      </div>
+
+      <button class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-lg font-bold py-3 rounded-xl transition" onclick="location.reload()">
+        Restart Assessment ➔
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // --- SCORING SYSTEM ---
+  let score = 0;
+  let attemptsL1 = 0;
+  let studentName = "";
+
+  function updateScore(points, eventOrElement) {
+    score += points;
+    if(score < 0) score = 0;
+    if(score > 100) score = 100;
+    document.getElementById('score-val').innerText = score;
+    
+    // Animate floating points
+    if(eventOrElement) {
+      const floater = document.createElement('div');
+      floater.className = 'score-float';
+      floater.innerText = points > 0 ? `+${points}` : points;
+      floater.style.color = points > 0 ? '#4ade80' : '#f87171';
+      
+      let x, y;
+      if (eventOrElement.clientX) {
+        x = eventOrElement.clientX; y = eventOrElement.clientY;
+      } else {
+        const rect = eventOrElement.target ? eventOrElement.target.getBoundingClientRect() : eventOrElement.getBoundingClientRect(); // Safe fallback
+        x = rect.left + rect.width/2; y = rect.top;
+      }
+      
+      floater.style.left = `${x}px`;
+      floater.style.top = `${y}px`;
+      document.body.appendChild(floater);
+      setTimeout(() => floater.remove(), 1000);
+    }
+  }
+
+  // --- CORE SYSTEM ---
+  function showScreen(num) {
+    document.querySelectorAll('.screen').forEach(s => { s.classList.add('hidden'); s.classList.remove('active'); });
+    const target = document.getElementById('screen-' + num);
+    target.classList.remove('hidden'); target.classList.add('active');
+    
+    if(num === 1) document.getElementById('score-hud').classList.add('visible');
+    if(num === 2) buildPT();
+    if(num === 4) fillIron();
+    
+    // Re-render LaTeX for dynamically shown content
+    renderMathInElement(target, {delimiters: [{left: '$', right: '$', display: false}]});
+  }
+
+  function startApp() { 
+    const nameInput = document.getElementById('student-name').value.trim();
+    if (!nameInput) {
+      document.getElementById('name-error').classList.remove('hidden');
+      return;
+    }
+    document.getElementById('name-error').classList.add('hidden');
+    studentName = nameInput;
+    showScreen(1); 
+  }
+
+  // --- LVL 1: INPUT ADJUSTMENT ---
+  let currentElementVal = 10;
+  let lvl1Done = false;
+
+  function adjustValue(delta, e) {
+    if (lvl1Done) return;
+    currentElementVal += delta;
+    if (currentElementVal < 1) currentElementVal = 1; // Prevent zero/negative
+    if (currentElementVal > 200) currentElementVal = 200; // Cap limit
+    
+    document.getElementById('element-val').innerText = currentElementVal;
+    document.getElementById('fb-1').innerHTML = "<span class='text-slate-400'>Awaiting input...</span>";
+  }
+
+  function checkLevel1(e) {
+    if (lvl1Done) return;
+    const fb = document.getElementById('fb-1');
+    
+    if (currentElementVal === 118) {
+      let earned = Math.max(10 - (attemptsL1 * 2), 2);
+      updateScore(earned, e);
+      fb.innerHTML = `<span class='text-emerald-400'>✔ Correct! 118 Elements. (+${earned} pts) Proceeding...</span>`;
+      lvl1Done = true;
+      setTimeout(() => showScreen(2), 1500);
+    } else {
+      attemptsL1++;
+      updateScore(-2, e);
+      let diff = Math.abs(currentElementVal - 118);
+      
+      if (diff <= 5) {
+        fb.innerHTML = "<span class='text-amber-400 font-bold'>❌ You are extremely close! Just a few off. (-2 pts)</span>";
+      } else if (diff <= 15) {
+        fb.innerHTML = "<span class='text-amber-500 font-bold'>❌ You are getting near! Try adjusting a bit more. (-2 pts)</span>";
+      } else if (currentElementVal > 118) {
+        fb.innerHTML = "<span class='text-rose-500 font-bold'>❌ Too high! Try a lower number. (-2 pts)</span>";
+      } else {
+        fb.innerHTML = "<span class='text-rose-500 font-bold'>❌ Too low! Try a higher number. (-2 pts)</span>";
+      }
+    }
+  }
+
+  // --- LVL 2: PERIODIC TABLE (PURE CSS GRID) ---
+  const activeEls = ['H','C','O','Na','Cl','Fe','S'];
+  const symbols = ["","H","He","Li","Be","B","C","N","O","F","Ne","Na","Mg","Al","Si","P","S","Cl","Ar","K","Ca","Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Ga","Ge","As","Se","Br","Kr","Rb","Sr","Y","Zr","Nb","Mo","Tc","Ru","Rh","Pd","Ag","Cd","In","Sn","Sb","Te","I","Xe","Cs","Ba","La","Ce","Pr","Nd","Pm","Sm","Eu","Gd","Tb","Dy","Ho","Er","Tm","Yb","Lu","Hf","Ta","W","Re","Os","Ir","Pt","Au","Hg","Tl","Pb","Bi","Po","At","Rn","Fr","Ra","Ac","Th","Pa","U","Np","Pu","Am","Cm","Bk","Cf","Es","Fm","Md","No","Lr","Rf","Db","Sg","Bh","Hs","Mt","Ds","Rg","Cn","Nh","Fl","Mc","Lv","Ts","Og"];
+
+  function getCategory(n) {
+    if ([2,10,18,36,54,86,118].includes(n)) return 'noble';
+    if ([3,11,19,37,55,87].includes(n)) return 'alkali';
+    if ([4,12,20,38,56,88].includes(n)) return 'alkaline';
+    if ([9,17,35,53,85,117].includes(n)) return 'halogen';
+    if ((n>=21 && n<=30) || (n>=39 && n<=48) || (n>=72 && n<=80) || (n>=104 && n<=112)) return 'transition';
+    if ((n>=57 && n<=71) || (n>=89 && n<=103)) return 'fblock';
+    if ([5,14,32,33,51,52,84,13,31,49,50,81,82,83,113,114,115,116].includes(n)) return 'metal';
+    return 'nonmetal';
+  }
+
+  function getGridPos(n) {
+    if(n===1) return {c:1, r:1}; if(n===2) return {c:18, r:1};
+    if(n>=3 && n<=4) return {c:n-2, r:2}; if(n>=5 && n<=10) return {c:n+8, r:2};
+    if(n>=11 && n<=12) return {c:n-10, r:3}; if(n>=13 && n<=18) return {c:n, r:3};
+    if(n>=19 && n<=36) return {c:n-18, r:4};
+    if(n>=37 && n<=54) return {c:n-36, r:5};
+    if(n>=55 && n<=56) return {c:n-54, r:6}; if(n>=72 && n<=86) return {c:n-68, r:6};
+    if(n>=87 && n<=88) return {c:n-86, r:7}; if(n>=104 && n<=118) return {c:n-100, r:7};
+    if(n>=57 && n<=71) return {c:n-53, r:9}; 
+    if(n>=89 && n<=103) return {c:n-85, r:10}; 
+    return {c:1, r:1};
+  }
+
+  function buildPT() {
+    const grid = document.getElementById('pt-grid');
+    if(grid.innerHTML !== "") return;
+    for(let i=1; i<=118; i++) {
+      let sym = symbols[i]; let isAct = activeEls.includes(sym);
+      let cat = getCategory(i); let pos = getGridPos(i);
+      
+      let d = document.createElement('div');
+      d.className = `pt-cell cat-${cat} ${isAct ? 'active-element' : 'inactive-element'}`;
+      d.style.gridColumn = pos.c; d.style.gridRow = pos.r;
+      d.innerText = sym;
+      d.onclick = function(e) { clickEl(sym, isAct, cat, e); };
+      grid.appendChild(d);
+    }
+  }
+
+  let wb = []; let trials = 0;
+  function clickEl(sym, isAct, cat, event) {
+    if(trials >= 5) return;
+    const justBox = document.getElementById('justification-box');
+    
+    let desc = "";
+    if (cat === 'noble') desc = `<strong>Group 18 (Noble Gases) - [${sym}]:</strong> Has a completely filled valence electron shell (stable duplet/octet). Chemically inert.`;
+    else if (cat === 'alkali') desc = `<strong>Group 1 (Alkali Metals) - [${sym}]:</strong> Highly reactive with 1 valence electron. Forms +1 cations.`;
+    else if (cat === 'alkaline') desc = `<strong>Group 2 (Alkaline Earth) - [${sym}]:</strong> Reactive metal with 2 valence electrons. Forms +2 ions.`;
+    else if (cat === 'halogen') desc = `<strong>Group 17 (Halogens) - [${sym}]:</strong> Highly reactive non-metal with 7 valence electrons.`;
+    else if (cat === 'transition') desc = `<strong>Transition Metals - [${sym}]:</strong> Forms variable oxidation numbers and colored ions.`;
+    else if (cat === 'fblock') desc = `<strong>Inner Transition Blocks - [${sym}]:</strong> Heavy lanthanide/actinide. Radioactively unstable.`;
+    else if (cat === 'metal') desc = `<strong>Post-Transition Metals - [${sym}]:</strong> Classic metallic thermal/electrical conductivity.`;
+    else if (cat === 'nonmetal') desc = `<strong>Reactive Non-Metals - [${sym}]:</strong> Establishes strong bonds by sharing valence electrons.`;
+
+    if(!isAct) { 
+      justBox.style.borderLeftColor = '#ef4444';
+      justBox.innerHTML = `${desc} <br><span class="text-rose-400 font-bold">[Locked] Excluded to keep focus on syllabus basics.</span>`;
+      return; 
+    }
+    
+    if(wb.length === 2) {
+      wb = [];
+      document.getElementById('slot-1').innerText = "?"; document.getElementById('slot-1').style.background = "rgba(15, 23, 42, 0.3)"; document.getElementById('slot-1').style.borderStyle = "dashed";
+      document.getElementById('slot-2').innerText = "?"; document.getElementById('slot-2').style.background = "rgba(15, 23, 42, 0.3)"; document.getElementById('slot-2').style.borderStyle = "dashed";
+      document.getElementById('lab-result').innerText = "Waiting for elements..."; document.getElementById('molecule-visualizer').innerHTML = "";
+    }
+    
+    wb.push(sym);
+    const colorMap = {'nonmetal':'var(--nonmetal)', 'alkali':'var(--alkali)', 'halogen':'var(--halogen)', 'metal':'var(--metal)'};
+    const currentSlot = document.getElementById(`slot-${wb.length}`);
+    currentSlot.innerText = sym; currentSlot.style.borderStyle = "solid"; currentSlot.style.background = colorMap[cat] || '#74b9ff'; currentSlot.style.color = '#0f172a';
+    
+    justBox.style.borderLeftColor = '#0ea5e9';
+    justBox.innerHTML = `${desc} <br><span class="text-sky-400 font-bold">[SUCCESS] ${sym} loaded into slot ${wb.length}!</span>`;
+    
+    if(wb.length === 2) {
+      trials++;
+      updateScore(8, event); // +8 pts per trial (Max 40)
+      document.getElementById('trial-count').innerText = trials;
+      
+      let e1 = wb[0]; let e2 = wb[1]; let res = ""; let vis = ""; let explanation = "";
+      
+      if(e1 === e2) {
+        res = "ELEMENT MOLECULE"; 
+        explanation = `Two identical non-metal atoms (${e1} + ${e2}) share valence electrons covalently. It is a pure <strong>Element</strong>, existing as a <strong>Molecule</strong>.`;
+        vis = `<div class="marble sph-${e1}" style="width:40px;height:40px;left:45px;top:40px;z-index:2;animation: floatGentle 3s infinite ease-in-out;"></div><div class="marble sph-${e1}" style="width:40px;height:40px;left:70px;top:40px;z-index:1;animation: floatGentle 3s infinite ease-in-out;"></div>`;
+      } else if((e1==='Na'&&e2==='Cl') || (e1==='Cl'&&e2==='Na')) {
+        res = "COMPOUND LATTICE ($NaCl$)"; 
+        explanation = `Sodium completely transfers its 1 valence electron to Chlorine. This sets up strong electrostatic attraction (ionic bond), packing ions into a giant crystal <strong>Ionic Lattice</strong>.`;
+        vis = `<div class="marble sph-Na" style="width:30px;height:30px;left:40px;top:30px;animation: floatGentle 4s infinite ease-in-out;"></div><div class="marble sph-Cl" style="width:40px;height:40px;left:70px;top:30px;animation: floatGentle 4s infinite ease-in-out;"></div><div class="marble sph-Cl" style="width:40px;height:40px;left:40px;top:60px;animation: floatGentle 4s infinite ease-in-out;"></div><div class="marble sph-Na" style="width:30px;height:30px;left:70px;top:60px;animation: floatGentle 4s infinite ease-in-out;"></div>`;
+      } else if((e1==='Fe'&&e2==='S') || (e1==='S'&&e2==='Fe')) {
+        res = "PHYSICAL MIXTURE"; 
+        explanation = `Placing Iron filings and Sulfur powder together produces a <strong>Physical Mixture</strong>. No chemical bonds formed; substances retain their own physical properties.`;
+        vis = `<div class="marble sph-Fe" style="width:30px;height:30px;left:25px;top:25px;animation: erraticMix1 4s infinite alternate;"></div><div class="marble sph-S" style="width:30px;height:30px;left:85px;top:65px;animation: erraticMix2 5s infinite alternate-reverse;"></div>`;
+      } else {
+        res = "COMPOUND MOLECULE"; 
+        explanation = `Two different non-metal atoms bond covalently by sharing outer valence electrons. This forms a neutral unit called a covalent <strong>Compound Molecule</strong>.`;
+        vis = `<div class="marble sph-${e1}" style="width:50px;height:50px;left:50px;top:35px;z-index:2;animation: floatGentle 3s infinite ease-in-out;"></div><div class="marble sph-${e2}" style="width:30px;height:30px;left:30px;top:25px;z-index:1;animation: floatGentle 3s infinite ease-in-out;"></div><div class="marble sph-${e2}" style="width:30px;height:30px;left:90px;top:25px;z-index:1;animation: floatGentle 3s infinite ease-in-out;"></div>`;
+      }
+
+      const resBox = document.getElementById('lab-result');
+      resBox.innerHTML = `<div><strong class="text-emerald-400 block mb-1 text-lg">${res}</strong><span class="text-slate-300 block mb-2 text-sm">${explanation}</span><span class="text-xs text-slate-500 italic">Result stays loaded. Tap any element to start next trial loop.</span></div>`;
+      document.getElementById('molecule-visualizer').innerHTML = vis;
+      renderMathInElement(resBox, {delimiters: [{left: '$', right: '$', display: false}]});
+
+      if(trials >= 5) {
+        resBox.innerHTML = `<div><strong class="text-emerald-400 block mb-1 text-lg">${res}</strong><span class="text-slate-300 block mb-2 text-sm">${explanation}</span><strong class="text-amber-500 block mt-2">5 Experiments Completed! Advancing...</strong></div>`;
+        renderMathInElement(resBox, {delimiters: [{left: '$', right: '$', display: false}]});
+        setTimeout(() => showScreen(3), 4000);
+      }
+    }
+  }
+
+  // --- LVL 3: VENN DIAGRAM ---
+  const vennExplanationsMap = {
+    "m1": "<strong>Helium (He):</strong> Purely an <strong>Element</strong>. Single, unbonded atoms. Full valence shell (duplet) refuses to share electrons, avoiding molecular structures.",
+    "m2": "<strong>Oxygen Gas ($O_2$):</strong> Intersection of <strong>Element & Molecule</strong>. One type of atom (Element), covalently paired to achieve stable octet (Molecule).",
+    "m3": "<strong>Water ($H_2O$):</strong> Intersection of <strong>Compound & Molecule</strong>. Different elements (Compound), covalently bonded as discrete neutral units (Molecule).",
+    "m4": "<strong>Salt ($NaCl$):</strong> Strictly a <strong>Compound</strong>. Full electron transfer builds an indefinitely repeating ionic crystal lattice, NOT independent molecules."
+  };
+
+  let selMod = null; let l3Score = 0;
+  function selectModel(el) {
+    if(el.parentElement.id !== 'tray-3') return;
+    document.querySelectorAll('.model').forEach(m => m.classList.remove('selected-item'));
+    selMod = el; el.classList.add('selected-item');
+  }
+
+  function placeModel(zone, event) {
+    if(!selMod) return;
+    let jBox = document.getElementById('venn-justification'); jBox.classList.remove('hidden');
+    
+    if(selMod.dataset.ans === zone.id) {
+      let currentId = selMod.id;
+      zone.appendChild(selMod); 
+      selMod.classList.remove('selected-item'); selMod.style.margin="0"; selMod.onclick = null; selMod.style.cursor="default";
+      selMod=null;
+      
+      updateScore(5, event); // +5 per correct placement (Max 20)
+      jBox.style.borderLeftColor = "#34d399";
+      jBox.innerHTML = `<span class='text-emerald-400 font-bold block mb-1'>✔ Correct Placement! (+5 pts)</span>${vennExplanationsMap[currentId]}`;
+      renderMathInElement(jBox, {delimiters: [{left: '$', right: '$', display: false}]});
+      l3Score++;
+      
+      if(l3Score === 4) {
+        document.getElementById('btn-next-3').classList.remove('hidden');
+        jBox.innerHTML += "<br><strong class='text-amber-500 mt-2 block'>Excellent! All parameters categorized cleanly. Proceed to the final stage.</strong>";
+      }
+    } else {
+      updateScore(-2, event);
+      jBox.style.borderLeftColor = "#f87171";
+      jBox.innerHTML = "<span class='text-rose-500 font-bold'>❌ Incorrect match. (-2 pts)</span> Check your definitions: Are there different elements combined? Are they covalently grouped?";
+    }
+  }
+
+  // --- LVL 4: SEPARATION LAB ---
+  let sTool = null; let sStep = 1;
+  function fillIron() {
+    let layer = document.getElementById('iron-layer');
+    if(layer.innerHTML !== "") return;
+    for(let i=0;i<30;i++) { let b = document.createElement('div'); b.className='iron-bit'; layer.appendChild(b); }
+  }
+  
+  function selectTool(el, event) {
+    if(el.style.opacity === "0.2") return;
+    document.querySelectorAll('.tool').forEach(t => t.style.borderColor="#334155");
+    sTool = el; el.style.borderColor = "#38bdf8";
+    document.getElementById('fb-4').innerText = "Apparatus selected! Tap the beaker to employ it.";
+  }
+  
+  function useTool(event) {
+    if(!sTool) return;
+    let fb = document.getElementById('fb-4');
+    
+    if(sStep === 1 && sTool.id === 'tool-magnet') {
+      document.getElementById('iron-layer').style.opacity = "0"; 
+      fb.innerHTML="<span class='text-emerald-400'>✔ Iron isolated via magnetism! (+10 pts)</span>"; 
+      sTool.style.opacity="0.2"; sTool.style.borderColor="#334155"; sTool=null; sStep++; updateScore(10, event);
+    } else if(sStep === 2 && sTool.id === 'tool-filter') {
+      document.getElementById('sand-layer').style.opacity = "0"; 
+      fb.innerHTML="<span class='text-emerald-400'>✔ Sand trapped inside filter paper! (+10 pts)</span>"; 
+      sTool.style.opacity="0.2"; sTool.style.borderColor="#334155"; sTool=null; sStep++; updateScore(10, event);
+    } else if(sStep === 3 && sTool.id === 'tool-heat') {
+      document.getElementById('water-layer').style.height = "10%"; document.getElementById('water-layer').style.background = "#fff";
+      fb.innerHTML="<span class='text-emerald-400'>✔ Water vaporized. Pure salt lattice recovered! (+10 pts)</span>"; 
+      sTool.style.opacity="0.2"; sTool.style.borderColor="#334155"; sTool=null; updateScore(10, event);
+      
+      setTimeout(() => {
+        document.getElementById('final-score-display').innerText = score;
+        document.getElementById('display-student-name').innerText = studentName;
+        updateLeaderboard();
+        document.getElementById('victory-modal').classList.remove('hidden');
+      }, 2000);
+      
+    } else {
+      updateScore(-3, event);
+      fb.innerHTML="<span class='text-rose-500'>❌ Order mismatch! (-3 pts)</span> Think about which component can be removed without altering the remaining substance."; 
+      sTool.style.borderColor="#334155"; sTool=null;
+    }
+  }
+
+  // --- LEADERBOARD LOGIC ---
+  function updateLeaderboard() {
+    let lb = JSON.parse(localStorage.getItem('discoveryLabLB')) || [];
+    lb.push({ name: studentName, score: score, id: Date.now() });
+    lb.sort((a, b) => b.score - a.score);
+    lb = lb.slice(0, 5); // Keep Top 5
+    localStorage.setItem('discoveryLabLB', JSON.stringify(lb));
+    
+    const lbList = document.getElementById('leaderboard-list');
+    lbList.innerHTML = '';
+    
+    lb.forEach((entry, index) => {
+      let medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `<span class="text-slate-500 w-[1.5em] inline-block text-center text-sm">${index+1}.</span>`;
+      let isCurrentRun = (entry.name === studentName && entry.score === score) ? 'bg-sky-900/30 border border-sky-500/30' : 'border-b border-slate-800/50 last:border-0';
+      
+      lbList.innerHTML += `
+        <div class="flex justify-between items-center px-3 py-2 rounded-lg ${isCurrentRun}">
+          <div class="flex items-center gap-3"><span class="text-xl flex items-center justify-center w-6">${medal}</span> <span class="font-bold text-slate-200">${entry.name}</span></div>
+          <div class="font-black text-sky-400">${entry.score} <span class="text-xs text-slate-500 font-normal">pts</span></div>
+        </div>
+      `;
+    });
+  }
+
+</script>
+</body>
+</html>
